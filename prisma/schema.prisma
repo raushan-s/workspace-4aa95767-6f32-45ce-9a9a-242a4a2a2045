@@ -1,0 +1,116 @@
+// Portfolio + Product Site Database Schema
+// Prisma ORM with SQLite
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String         @id @default(cuid())
+  email         String         @unique
+  name          String?
+  supabaseId    String?        @unique // Supabase user ID
+  isAdmin       Boolean        @default(false)
+  quotaLimit    Int            @default(1000) // Max requests per period
+  quotaUsed     Int            @default(0)
+  quotaResetAt  DateTime?
+  isActive      Boolean        @default(true)
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  // Relations
+  providerKeys  ProviderKey[]
+  usageLogs     UsageLog[]
+  leads         Lead[]
+  blogPosts     BlogPost[]
+}
+
+model ProviderKey {
+  id                  String    @id @default(cuid())
+  userId              String
+  provider            String    // 'openai', 'anthropic', 'azure'
+  ciphertextBlob      String    // Encrypted API key (base64)
+  encryptedDataKey    String    // KMS encrypted data key (base64)
+  kmsKeyId            String    // KMS CMK ARN
+  metadata            String?   // Additional metadata as JSON
+  lastUsedAt          DateTime?
+  isActive            Boolean   @default(true)
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  // Relations
+  user                User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([provider])
+}
+
+model UsageLog {
+  id              String    @id @default(cuid())
+  userId          String?
+  provider        String    // 'openai', 'anthropic', 'azure', 'demo'
+  endpoint        String
+  tokensEstimate  Int?
+  status          String    // 'success', 'error'
+  errorMessage    String?
+  ipAddress       String?
+  createdAt       DateTime  @default(now())
+
+  // Relations
+  user            User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([provider])
+  @@index([createdAt])
+  @@index([status])
+}
+
+model BlogPost {
+  id              String    @id @default(cuid())
+  userId          String
+  slug            String    @unique
+  title           String
+  excerpt         String?
+  content         String    // MDX content
+  coverImage      String?
+  published       Boolean   @default(false)
+  publishedAt     DateTime?
+  tags            String?   // Comma-separated tags
+  readTime        Int?      // Reading time in minutes
+  viewCount       Int       @default(0)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  // Relations
+  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([slug])
+  @@index([published])
+  @@index([publishedAt])
+}
+
+model Lead {
+  id              String    @id @default(cuid())
+  userId          String?
+  name            String
+  email           String
+  company         String?
+  message         String?
+  status          String    @default("new") // 'new', 'contacted', 'qualified', 'closed'
+  source          String?   // 'consulting', 'contact', etc.
+  notes           String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  // Relations
+  user            User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([email])
+  @@index([status])
+  @@index([createdAt])
+}
